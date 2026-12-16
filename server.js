@@ -6,74 +6,14 @@ const mongoose = require('mongoose');
 const config = require('@config/index');
 const routes = require('@routes/index');
 const Health = require('@src/Health');
-const { createRewriteMiddleware } = require('@routes/hshapikim.map');
-
-const P = config.routes.apiPrefix;   // "/hshs"
 
 const app = express();
 
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ limit: '2mb', extended: true }));
-
-// Accept the redirected "/hshapikim/..." paths too (they are rewritten to the real routes).
-app.use(createRewriteMiddleware(P));
-
-// --- Telemetry / log API ("/hshs/v1/...") ---
-
-// 1. ตรวจสอบสถานะบทลงโทษ/แบนของผู้เล่น
-app.post(`${P}/v1/check/penalty`, (req, res) => {
-    const gsid = req.body?.Player?.GSID || req.body?.GSID || req.body?.steamId || "";
-    
-    return res.status(200).json({
-        data: {
-            BanInSecond: 0,
-            count: 243,
-            GSID: gsid,
-            PenaltyLevel: 0,
-            UnbannedDateTime: "2026-09-27T15:37:20.557Z",
-            UnBannedIn: 0
-        },
-        hasUnBannedIn: 0,
-        message: "All transaction success",
-        status: 1
-    });
-});
-
-// 2. บันทึกประวัติการจับคู่/เข้าเล่นเกม
-app.post(`${P}/v1/add/matchlog`, (req, res) => {
-    return res.status(200).json({
-        data: null,
-        error: null,
-        status: 1
-    });
-});
-
-// 3. ตรวจสอบสถานะเซิร์ฟเวอร์และผู้เล่นในระบบ
-app.post(`${P}/v1/check/serverdetect`, (req, res) => {
-    const playerIds = req.body?.playerIds || [];
-    const gsid = playerIds.length > 0 ? playerIds[0] : "";
-
-    return res.status(200).json({
-        data: {
-            GSID: gsid
-        },
-        error: null,
-        status: 1
-    });
-});
-
-// --- Existing Routes & System Handlers ---
+app.use(express.json({ limit: '100mb' }));
+app.use(express.urlencoded({ limit: '100mb', extended: true }));
 
 app.use('/', routes);
 app.use('/', Health);
-
-// Malformed JSON / oversized bodies used to return Express's HTML error page.
-app.use((err, req, res, next) => {
-  const status = err?.status || err?.statusCode || 500;
-  if (status >= 500) console.error('[Server] Unhandled error:', err);
-  const message = status === 400 ? 'Invalid request body' : status === 413 ? 'Request body too large' : 'Internal server error';
-  return res.status(status >= 400 && status < 600 ? status : 500).json({ status: 0, data: null, error: message });
-});
 
 async function start() {
   try {
